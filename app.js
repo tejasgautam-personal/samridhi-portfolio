@@ -1,84 +1,118 @@
 const entrySection = document.querySelector("#enter");
 const sky = document.querySelector("#sky");
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 document.querySelector(".sphere").addEventListener("click", () => {
-  if (!reduced.matches)
-    document
-      .querySelector("#eyes")
-      .animate(
-        [
-          { opacity: 0 },
-          { opacity: 1, offset: 0.35 },
-          { opacity: 1, offset: 0.65 },
-          { opacity: 0 },
-        ],
-        650,
-      );
+  if (reduced.matches) return;
+
+  document.querySelector("#eyes").animate(
+    [
+      { opacity: 0 },
+      { opacity: 1, offset: 0.35 },
+      { opacity: 1, offset: 0.65 },
+      { opacity: 0 },
+    ],
+    650,
+  );
 });
-if (linkedinUrl.startsWith("https://")) {
+
+// config.js supplies Samridhi's LinkedIn profile URL.
+if (typeof linkedinUrl === "string" && linkedinUrl.startsWith("https://")) {
   const link = document.createElement("a");
   link.href = linkedinUrl;
   link.className = "button";
   link.textContent = "My LinkedIn ↗";
+
   document.querySelector("#linkedin").replaceWith(link);
 }
+
 async function showCertificate(link) {
   try {
     const response = await fetch(link.dataset.certificate, {
       headers: { Range: "bytes=0-4" },
     });
-    if (response.ok && (await response.blob()).size) {
-      const type = response.headers.get("Content-Type") || "";
-      if (type.includes("pdf")) {
-        link.href = link.dataset.certificate;
-        link.removeAttribute("aria-disabled");
-        link.nextElementSibling.hidden = true;
-      }
-    }
+
+    const contentType = response.headers.get("Content-Type") || "";
+
+    if (!response.ok || !contentType.includes("pdf")) return;
+    if (!(await response.blob()).size) return;
+
+    link.href = link.dataset.certificate;
+    link.removeAttribute("aria-disabled");
+    link.nextElementSibling.hidden = true;
   } catch {
-    /* Certificate previews become available on the hosted site. */
+    // Keep the pending state when the certificate cannot be loaded.
   }
 }
+
 document.querySelectorAll("[data-certificate]").forEach(showCertificate);
+
 const ctx = sky.getContext("2d");
+
 const stars = Array.from({ length: 210 }, () => [
   Math.random(),
   Math.random(),
   Math.random(),
 ]);
-let dust = [],
-  frame = 0;
+
+let dust = [];
+let frame = 0;
+
 function paint() {
   ctx.clearRect(0, 0, sky.width, sky.height);
-  for (const [x, y, r] of stars) {
-    ctx.fillStyle = "rgba(236,217,253," + (0.2 + r * 0.65) + ")";
-    ctx.fillRect(x * sky.width, y * sky.height, 1 + r, 1 + r);
+
+  for (const [x, y, radius] of stars) {
+    ctx.fillStyle = `rgba(236, 217, 253, ${0.2 + radius * 0.65})`;
+    ctx.fillRect(
+      x * sky.width,
+      y * sky.height,
+      1 + radius,
+      1 + radius,
+    );
   }
-  dust = dust.filter((p) => p.life > 0);
-  for (const p of dust) {
-    ctx.fillStyle = "rgba(240,198,255," + p.life + ")";
-    ctx.fillRect(p.x, p.y, 2, 2);
-    p.y += 0.5;
-    p.x += p.dx;
-    p.life -= 0.025;
+
+  dust = dust.filter((particle) => particle.life > 0);
+
+  for (const particle of dust) {
+    ctx.fillStyle = `rgba(240, 198, 255, ${particle.life})`;
+    ctx.fillRect(particle.x, particle.y, 2, 2);
+
+    particle.y += 0.5;
+    particle.x += particle.dx;
+    particle.life -= 0.025;
   }
+
   frame = dust.length ? requestAnimationFrame(paint) : 0;
 }
+
 function resize() {
-  sky.width = innerWidth;
-  sky.height = innerHeight;
+  sky.width = window.innerWidth;
+  sky.height = window.innerHeight;
+
   cancelAnimationFrame(frame);
   paint();
 }
-addEventListener("resize", resize);
-resize();
-addEventListener("pointermove", (e) => {
-  if (
-    entrySection.getBoundingClientRect().bottom < 0 ||
-    reduced.matches ||
-    e.pointerType === "touch"
-  )
-    return;
-  dust.push({ x: e.clientX, y: e.clientY, dx: Math.random() - 0.5, life: 1 });
-  if (!frame) paint();
-});
+
+if (ctx) {
+  window.addEventListener("resize", resize);
+  resize();
+
+  window.addEventListener("pointermove", (event) => {
+    if (
+      reduced.matches ||
+      event.pointerType === "touch" ||
+      entrySection.getBoundingClientRect().bottom < 0
+    ) {
+      return;
+    }
+
+    dust.push({
+      x: event.clientX,
+      y: event.clientY,
+      dx: Math.random() - 0.5,
+      life: 1,
+    });
+
+    if (!frame) paint();
+  });
+}
